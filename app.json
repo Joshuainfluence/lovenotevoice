@@ -30,6 +30,15 @@
       "eas": {
         "projectId": "e10c79a1-08e1-4cbc-8345-89a593fdbdc5"
       }
-    }
+    },
+    "plugins": [
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-8693178514492351~8085899140",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+        }
+      ]
+    ]
   }
 }

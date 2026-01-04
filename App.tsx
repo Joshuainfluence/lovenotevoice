@@ -19,7 +19,8 @@
 //   },
 // });
 
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -32,6 +33,19 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Audio } from 'expo-av';
+import mobileAds from 'react-native-google-mobile-ads';
+import { BannerAd, BannerAdSize, TestIds, InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
+
+const IS_DEV = __DEV__;
+
+// Use your real IDs here (they're already correct)
+const BANNER_AD_UNIT_ID = IS_DEV
+  ? TestIds.BANNER
+  : 'ca-app-pub-8693178514492351/7838487135';
+
+const INTERSTITIAL_AD_UNIT_ID = IS_DEV
+  ? TestIds.INTERSTITIAL
+  : 'ca-app-pub-8693178514492351/5103339127';
 
 export default function App() {
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
@@ -42,6 +56,42 @@ export default function App() {
   const [loveText, setLoveText] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Initialize AdMob SDK once
+  useEffect(() => {
+    mobileAds()
+      .initialize()
+      .then(adapterStatuses => {
+        console.log('AdMob initialized successfully', adapterStatuses);
+      })
+      .catch(error => {
+        console.log('AdMob init failed', error);
+      });
+  }, []);
+
+  // Interstitial setup (created once, not recreated on render)
+  const interstitial = useRef<InterstitialAd | null>(null);
+
+  useEffect(() => {
+    interstitial.current = InterstitialAd.createForAdRequest(INTERSTITIAL_AD_UNIT_ID, {
+      requestNonPersonalizedAdsOnly: true,
+    });
+
+    const unsubscribeLoaded = interstitial.current?.addAdEventListener(AdEventType.LOADED, () => {
+      console.log('Interstitial ready!');
+    });
+
+    const unsubscribeError = interstitial.current?.addAdEventListener(AdEventType.ERROR, error => {
+      console.log('Interstitial failed to load:', error);
+    });
+
+    interstitial.current?.load();
+
+    return () => {
+      unsubscribeLoaded?.();
+      unsubscribeError?.();
+    };
+  }, []);
 
   // Request microphone permission on mount
   useEffect(() => {
@@ -63,7 +113,7 @@ export default function App() {
       const newRecording = new Audio.Recording();
       await newRecording.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
       await newRecording.startAsync();
-      
+
       setRecording(newRecording);
       setIsRecording(true);
       setAudioUri(null);
@@ -112,20 +162,24 @@ export default function App() {
 
   const saveNote = () => {
     if (!audioUri) {
-      Alert.alert("No recording", "Please record something first ♡");
+      Alert.alert('No recording', 'Please record something first ♡');
       return;
     }
 
+    // Show interstitial if loaded
+    if (interstitial.current?.loaded) {
+      interstitial.current.show();
+      interstitial.current.load(); // Preload next one
+    }
+
     setIsSaving(true);
-    // Here we just simulate saving - in real app you'd use AsyncStorage
     setTimeout(() => {
       Alert.alert(
-        "Saved! ♡",
-        `Your love note was saved:\n\n${loveText || "(no message)"}\n\nVoice recorded!`,
-        [{ text: "OK" }]
+        'Saved! ♡',
+        `Your love note was saved:\n\n${loveText || '(no message)'}\n\nVoice recorded!`,
+        [{ text: 'OK' }]
       );
       setIsSaving(false);
-      // Reset for next note
       setAudioUri(null);
       setLoveText('');
     }, 800);
@@ -191,6 +245,17 @@ export default function App() {
           Recording saved temporarily! (will be lost when app restarts)
         </Text>
       )}
+
+      {/* Banner Ad */}
+      <View style={{ marginTop: 20, alignItems: 'center' }}>
+        <BannerAd
+          unitId={BANNER_AD_UNIT_ID}
+          size={BannerAdSize.FULL_BANNER}
+          requestOptions={{
+            requestNonPersonalizedAdsOnly: true,
+          }}
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -276,4 +341,3 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
 });
-
